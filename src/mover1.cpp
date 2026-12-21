@@ -370,6 +370,7 @@ do
  for(jj=j-1;jj<j+2;jj++)
  for(ii=i-1;ii<i+2;ii++)
  {
+     if(ii<0||jj<0||ii>=MaxX||jj>=MaxY)continue;   // port: map edge
      if(Place[ii][jj]==1001)
      {
         *xe=ii;
@@ -600,10 +601,11 @@ void Missile::Move()
             if(dy>-3&&dy<3)dy=0;
             if(dy>2)dy=1;
             if(dy<-2)dy=-1;
+#define ONMAP(a,b) ((a)>0&&(b)>0&&(a)<MaxX-1&&(b)<MaxY-1)   // port: the fire wrote past the map edge
             xt+=dx;yt+=dy;
-            if(placeG[xt][yt]<74||placeG[xt][yt]>86){placeN[xt][yt]=90;attack[xt][yt]+=(damage-10);}
+            if(ONMAP(xt,yt)&&(placeG[xt][yt]<74||placeG[xt][yt]>86)){placeN[xt][yt]=90;attack[xt][yt]+=(damage-10);}
             xt+=dx;yt+=dy;
-            if(placeG[xt][yt]<74||placeG[xt][yt]>86){placeN[xt][yt]=80;attack[xt][yt]+=(damage-20);}
+            if(ONMAP(xt,yt)&&(placeG[xt][yt]<74||placeG[xt][yt]>86)){placeN[xt][yt]=80;attack[xt][yt]+=(damage-20);}
         }
         if((type!=4)&&(type!=11)&&(type<13))
         {
@@ -700,7 +702,7 @@ void Missile::Show(int xe,int ye)
 //  - a unit hit from out of its sight range looks further for the attacker
 //    (the computer's units always did this)
 // Kept outside Mover1 so the save format does not change. Switches: popt (Opcje portu).
-struct PortUnitState{int hx,hy,home,ret;int ax,ay,am;};
+struct PortUnitState{int hx,hy,home,ret;int ax,ay,am;int best,tries;};   // best/tries: attack-move progress
 static std::unordered_map<const Mover1*,PortUnitState> portUnits;
 int portCmdAttackMove=0;
 void PortUnitsReset(void){portUnits.clear();portCmdAttackMove=0;}
@@ -712,7 +714,33 @@ static void PortOrderGiven(Mover1 *mm,int cmd,int x,int y)
     st.home=0;
     st.ret=0;
     st.am=0;
-    if(cmd==1&&portCmdAttackMove&&popt.attackmove){st.am=1;st.ax=x;st.ay=y;}
+    if(cmd==1&&portCmdAttackMove&&popt.attackmove){st.am=1;st.ax=x;st.ay=y;st.best=1000;st.tries=0;}
+}
+// a fight on the way: the unit may have been drawn back, start measuring again
+static void PortFighting(Mover1 *mm)
+{
+    if((!popt.attackmove&&!popt.returnpost)||mm->IFF!=1)return;
+    PortUnitState &st=PortState(mm);
+    st.ret=0;
+    st.best=1000;
+    st.tries=0;
+}
+// Attack-move, unit idle short of its target: 1 = go on, 0 = this is as close as
+// it gets (somebody of the group already stands there, or there is no way).
+static int PortAttackMoveGoOn(Mover1 *mm,PortUnitState &st)
+{
+    int dx=abs(mm->x-st.ax),dy=abs(mm->y-st.ay),d=dx>dy?dx:dy;
+    if(!d)return 0;
+    if(d<=3&&place[st.ax][st.ay])return 0;
+    if(d<st.best){st.best=d;st.tries=0;return 1;}
+    return ++st.tries<=3;
+}
+void PortGroupForget(const Mover1 *mm);   // battle.cpp
+// the slot gets a new unit: it must not inherit orders or groups of the dead one
+static void PortUnitBorn(const Mover1 *mm)
+{
+    portUnits.erase(mm);
+    PortGroupForget(mm);
 }
 //==================================================================== port end
 
@@ -732,6 +760,7 @@ ispath=0;
 
 void Mover1::Init(int t,int x1,int y1,int c,int d)
 {
+PortUnitBorn(this);
 magic=0;
 if(t==3||t==4||t==11)magic=dmagic[0]/2;
 wybrany=0;
@@ -863,7 +892,7 @@ do
  min=Place[i][j];
  for(jj=j-1;jj<j+2;jj++)
  for(ii=i-1;ii<i+2;ii++)
-      if(Place[ii][jj]<1001&&Place[ii][jj]>min+1)
+      if(ii<MaxX&&jj<MaxY&&Place[ii][jj]<1001&&Place[ii][jj]>min+1)   // port: map edge
      {
          if(ii>0&&ii<MaxX-1&&jj>0&&jj<MaxY-1)
              {
@@ -950,10 +979,10 @@ for(i=0;i<ispath;i++)
 void Mover1::Move()
 {
 inmove=0;
-if(xe<1)xe=1;
-if(xe>=MaxX)xe=MaxX-1;
+if(xe<1)xe=1;                 // port: MaxX-2, the outermost row is not part of the map
+if(xe>MaxX-2)xe=MaxX-2;
 if(ye<1)ye=1;
-if(ye>=MaxY)ye=MaxY-1;
+if(ye>MaxY-2)ye=MaxY-2;
 if((x==xe)&&(y==ye))
 {
     commandN=0;
@@ -1129,6 +1158,7 @@ if(IFF==2&&hp>(maxhp-20))//komputerowy
     for(i=x-k;i<=x+k&&i<MaxX-1;i++)
     for(j=y-k+1;j<=y+k-1&&j<MaxY-1;j++)
     {
+        if(i<1||j<1)continue;   // port: map edge
         switch(Who(place[i][j]))
         {
             case 1:NoOfEnemies++;break;
@@ -1531,7 +1561,7 @@ void Mover1::Run1()    // rycerze
         case  0:if(LookAround())
                 {
                     commandN=2;
-                    if(popt.returnpost&&IFF==1)PortState(this).ret=0;   // port: fighting, not walking home
+                    PortFighting(this);   // port: fighting, not walking home
                     return;
                 }  //jezeli nic nie robi to rozejzec sie
                 if((popt.attackmove||popt.returnpost)&&IFF==1)   // port: resume attack-move / go back to post
@@ -1540,8 +1570,8 @@ void Mover1::Run1()    // rycerze
                     if(st.ret){st.ret=0;st.hx=x;st.hy=y;}   // the way home was blocked: stay here
                     if(st.am&&popt.attackmove)
                     {
-                        if(x==st.ax&&y==st.ay)st.am=0;
-                        else {SetEnd(st.ax,st.ay);commandN=1;break;}
+                        if(PortAttackMoveGoOn(this,st)){SetEnd(st.ax,st.ay);commandN=1;break;}
+                        st.am=0;st.home=1;st.hx=x;st.hy=y;   // done: this is the new post
                     }
                     if(!st.home){st.home=1;st.hx=x;st.hy=y;}
                     else if(popt.returnpost&&(abs(x-st.hx)>1||abs(y-st.hy)>1))
@@ -1568,6 +1598,7 @@ void Mover1::Run1()    // rycerze
                 {
                     if(popt.attackmove&&IFF==1&&type!=10&&PortState(this).am&&LookAround())
                     {   // port: attack-move - fight on the way
+                        PortFighting(this);
                         commandN=2;
                         return;
                     }
@@ -1771,7 +1802,7 @@ if(udder>=100)
     int k=0;
     if(IFF==2)k=1;
 
-    if(placeG[xm][ym-1]!=160)
+    if(xm<1||xm>MaxX-2||ym<1||ym>MaxY-2||placeG[xm][ym-1]!=160)   // port: map edge
     {
         FindSheed(k,x,y,&xm,&ym);
     }
@@ -1837,7 +1868,7 @@ if(command==1&&x==xe&&y==ye)
        }
        else
        {
-            if(placeG[xm][ym-1]!=160)
+            if(xm<1||xm>MaxX-2||ym<1||ym>MaxY-2||placeG[xm][ym-1]!=160)   // port: map edge
             {
                 int k=0;
                 if(IFF==2)k=1;
@@ -1864,7 +1895,7 @@ if(command==5)
     int k=0;
     if(IFF==2)k=1;
 
-    if(placeG[xm][ym-1]!=160)
+    if(xm<1||xm>MaxX-2||ym<1||ym>MaxY-2||placeG[xm][ym-1]!=160)   // port: map edge
     {
         for(int i=0;i<20;i++)
         {
@@ -2117,8 +2148,10 @@ place[x][y]=0;
 ///  Building
 ///
 ///////////////////////////////////////////////////////////////
+void PortGroupForgetBuilding(const Building *b);   // battle.cpp
 void Building::Init(int x0,int y0,int t,int iff,int Nr)
 {
+PortGroupForgetBuilding(this);
 int i,j,k=127;
 exist=4;
 if(t>10){t-=10;Nr+=300;}

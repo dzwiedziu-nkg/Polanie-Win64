@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(polanie VERSION 0.12.0 LANGUAGES C CXX)
+project(polanie VERSION 0.12.1 LANGUAGES C CXX)
 
 # version shown in the window title, polanie.log and -h
 execute_process(COMMAND git rev-parse --short HEAD
@@ -45,6 +45,8 @@ target_compile_definitions(polanie PRIVATE USE_SDL2
   POLANIE_VERSION="${PROJECT_VERSION}" POLANIE_GIT="${POLANIE_GIT}")
 target_compile_options(polanie PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:-funsigned-char>
+  $<$<COMPILE_LANGUAGE:CXX>:-fno-strict-aliasing>   # 1996 code reads shorts through char*
+  $<$<COMPILE_LANGUAGE:CXX>:-fwrapv>
   $<$<COMPILE_LANGUAGE:CXX>:-Wno-write-strings>
   $<$<COMPILE_LANGUAGE:CXX>:-Wno-char-subscripts>
   $<$<COMPILE_LANGUAGE:CXX>:-Wno-format>)

@@ -164,15 +164,15 @@ for(j=Y;j<Y+14;j++)
                 {//drzewo brazowe
                     if(j>Y)
                     {
-                        PutImage13h(Xe[i-1-X],Ye[j-1-Y],tree[4],1); //
-                        if(i>X)PutImage13h(Xe[i-X],Ye[j-1-Y],tree[5],1); //
+                        if(i>X)PutImage13h(Xe[i-1-X],Ye[j-1-Y],tree[4],1); // port: the left half is off screen in column X
+                        PutImage13h(Xe[i-X],Ye[j-1-Y],tree[5],1); //
                     }
                     if(j<Y+13)PutImage13h(Xe[i-X],Ye[j-Y],tree[6],1); //
                 }//1 faza przewrotu
                 if(placeN[i][j]>190&&placeN[i][j]<195)
                 {
-                    if(i>X)PutImage13h(Xe[i-X],Ye[j-Y],tree[3],1); //
-                    if(j<Y+13)PutImage13h(Xe[i-1-X],Ye[j-Y],tree[2],1); //
+                    PutImage13h(Xe[i-X],Ye[j-Y],tree[3],1); //
+                    if(i>X&&j<Y+13)PutImage13h(Xe[i-1-X],Ye[j-Y],tree[2],1); //
                 }//2 faza przewrotu
             }
             if(placeG[i][j]==71||placeG[i][j]==73) //drzewo spalone
@@ -186,15 +186,15 @@ for(j=Y;j<Y+14;j++)
                 {//drzewo brazowe
                     if(j>Y)
                     {
-                        PutImage13h(Xe[i-1-X],Ye[j-1-Y],tree[11],1); //
-                        if(i>X)PutImage13h(Xe[i-X],Ye[j-1-Y],tree[12],1); //
+                        if(i>X)PutImage13h(Xe[i-1-X],Ye[j-1-Y],tree[11],1); //
+                        PutImage13h(Xe[i-X],Ye[j-1-Y],tree[12],1); //
                     }
                     if(j<Y+13)PutImage13h(Xe[i-X],Ye[j-Y],tree[13],1); //
                  }//1 faza przewrotu
                  if(placeN[i][j]>190&&placeN[i][j]<195)
                  {
-                    if(i>X)PutImage13h(Xe[i-X],Ye[j-Y],tree[10],1); //
-                    if(j<Y+13)PutImage13h(Xe[i-1-X],Ye[j-Y],tree[9],1); //
+                    PutImage13h(Xe[i-X],Ye[j-Y],tree[10],1); //
+                    if(i>X&&j<Y+13)PutImage13h(Xe[i-1-X],Ye[j-Y],tree[9],1); //
                  }//2 faza przewrotu
             }
             

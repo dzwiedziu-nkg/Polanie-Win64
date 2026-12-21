@@ -405,7 +405,7 @@ extern int portCmdAttackMove;
 static int portAttackMoveArmed=0;
 #define PGRP_MAX 64
 struct PortGroup{int n;int bld;signed char nrb[PGRP_MAX];signed char nrm[PGRP_MAX];};
-static PortGroup portGrp[10];
+static PortGroup portGrp[10]={};
 static int portLastGroup=-1,portLastGroupTick=-100;
 static int portLastClickTick=-100,portLastClickType=-1;
 
@@ -414,6 +414,7 @@ void PortGroupsReset(void)
     for(int i=0;i<10;i++){portGrp[i].n=0;portGrp[i].bld=-1;}
     portLastGroup=-1;
     portLastClickType=-1;
+    portAttackMoveArmed=0;
 }
 
 static class Mover1* PortUnit(int b,int m)
@@ -436,10 +437,44 @@ static int PortBuildingAlive(int b)
     return e==1||e>2;
 }
 
+// The game shows its messages only when speech is off (the units say them).
+// Ours are not spoken, so they are always shown: see PortMsgShown in ShowSelected.
+static char portMsg[40]="";
+static void PortMsg(const char *txt,int ticks)
+{
+    strncpy(portMsg,txt,sizeof portMsg-1);
+    strcpy(Msg.msg,portMsg);
+    Msg.licznik=ticks;
+}
+static int PortMsgShown(void){return portMsg[0]&&!strcmp(portMsg,Msg.msg);}
+
 static void PortGroupMsg(const char *pl,const char *en,int nr,int n)
 {
-    sprintf(Msg.msg,TR(pl,en),nr,n);
-    Msg.licznik=20;
+    char txt[40];
+    snprintf(txt,sizeof txt,TR(pl,en),nr,n);
+    PortMsg(txt,20);
+}
+
+// a new unit / building took over the slot of a lost one: it is not in the group
+// (the original kept slots in groups; so does the authentic setting)
+void PortGroupForget(const Mover1 *u)
+{
+    if(!popt.groups)return;
+    for(int i=0;i<10;i++)
+    {
+        PortGroup &g=portGrp[i];
+        int k,n=0;
+        for(k=0;k<g.n;k++)
+        {
+            if(PortUnit(g.nrb[k],g.nrm[k])==u)continue;
+            g.nrb[n]=g.nrb[k];g.nrm[n]=g.nrm[k];n++;
+        }
+        g.n=n;
+    }
+}
+void PortGroupForgetBuilding(const Building *b)
+{
+    for(int i=0;i<10;i++)if(portGrp[i].bld>=0&&&castle[0].b[portGrp[i].bld]==b)portGrp[i].bld=-1;
 }
 
 static void PortGroupStore(int pp,int add)
@@ -978,7 +1013,7 @@ if(showAll)
         ShowBattleMap(ScreenX,ScreenY);
     }
     ///////////wypisz komunikat///////////////////////////
-    if(Msg.licznik&&!mowa)
+    if(Msg.licznik&&(!mowa||PortMsgShown()))
     {
         OutText13h(29,171,Msg.msg,1);
         OutText13h(30,170,Msg.msg,MsgFontColor);
@@ -1121,11 +1156,14 @@ if(mouseCommand>1&&mouseCommand<10&&!mySelect.co)//budynek
     if(mouseCommand<4)siz=1;
                     /////  tu sprawdzic
     showAll=1;
+    int fits=(x+siz<MaxX&&y+siz<MaxY);   // port: do not look past the map edge
+    if(fits)
     for(i=-1;i<=siz;i++)
         for(j=0;j<siz;j++)
         {
             if(placeG[x+i][y+j]>30&&placeG[x+i][y+j]<54)dr=1;
         }
+    if(fits)
     for(i=0;i<siz;i++)
         for(j=-1;j<=siz;j++)
         {
@@ -1136,7 +1174,7 @@ if(mouseCommand>1&&mouseCommand<10&&!mySelect.co)//budynek
     if(mouseCommand==3){dr=1;}  //palisada
     if(mouseCommand==2){c=1;}   //droga
 
-    if(dr==1)
+    if(dr==1&&fits)
     {
         for(i=0;i<siz;i++)
             for(j=0;j<siz;j++)
@@ -1594,8 +1632,7 @@ if(mySelect.co&&mySelect.IFF==master&&((ile0&&mouse.Button==1)||mouse.Key))  // 
 if(mouse.Key=='a'&&popt.attackmove&&selectM->type&&selectM->type!=10)
 {   // port: attack-move - the next right-click on the ground fights on the way
     portAttackMoveArmed=1;
-    strcpy(Msg.msg,TR("Atak w marszu: prawy klik na cel","Attack-move: right-click the target"));
-    Msg.licznik=30;
+    PortMsg(TR("Atak w marszu: prawy klik na cel","Attack-move: right-click the target"),30);
     return;
 }
 if((mouse.Key=='s')||mouse.MWindow(PX(274),20,PX(295),35))
@@ -1690,8 +1727,10 @@ if(mouse.MWindow(11,8,76,74)&&Map&&mouseMode) // na mapie
     x=mouse.X-12;
     y=mouse.Y-9;
 }
-if ( x >= MaxX ) x = MaxX-1; // BugFix2b: should never happen
-if ( y >= MaxY ) y = MaxY-1; // BugFix2b: should never happen
+if ( x > MaxX-2 ) x = MaxX-2; // port: happens on the edges of the minimap
+if ( y > MaxY-2 ) y = MaxY-2;
+if ( x < 1 ) x = 1;
+if ( y < 1 ) y = 1;
 if(((mouse.Button==1&&ile0)||(mouse.Button==2&&ile1))&&(mouse.MWindow(11,8,PX(266),190)))
         {
         if(!mySelect.IFF&&mySelect.co&&mouseMode&&mouse.Button==2)//zolnierz  nasz
@@ -1878,6 +1917,7 @@ if(((mouse.Button==1&&ile0)||(mouse.Button==2&&ile1))&&(mouse.MWindow(11,8,PX(26
     case 8 : {
             //budowa budynku
             if(mouse.Button==2)return;
+            if(y>62||x>62)return;   // port: checked before reading the tiles
             int i,j,ok;
             ok=0;
             for(i=0;i<3;i++)
@@ -3301,7 +3341,7 @@ int Ty[5]={33,60,90,117,145};
 FILE *file;
 char* name;
 
-name=(char*)malloc(12);
+name=(char*)calloc(1,20);   // port: always terminated
 
 mouse.GButtonUp();
 DownPalette(2);
@@ -3380,7 +3420,7 @@ TooltipBlock tooltipBlockGuard;
         FILE *file;
         int i,j;
         int Ty[4]={32,59,89,116};
-        char name[20];
+        char name[20]={0};
 
         i=sSubMenu();
         if(i==4)
@@ -3400,8 +3440,10 @@ TooltipBlock tooltipBlockGuard;
         }
         j=Write13h(110,Ty[i],107,11,name,255,0);
         if(j==27){mouse.GButtonUp();return 1;}
-        file=myFopen(FileName[i],"wb");
-        if(file==NULL){return 1;}
+        // port: write a new file first, so a failed save does not destroy the old one
+        const char *slot=FileName[i];
+        file=myFopen("save.tmp","wb");
+        if(file==NULL){PortMsg(TR("Nie uda`o si$ zapisa+ gry !","Saving failed !"),60);mouse.GButtonUp();return 1;}
         fwrite(name,1,12,file);
         fwrite(&pl,sizeof(Plansza),1,file);
         fwrite(&color2,4,1,file);
@@ -3424,7 +3466,7 @@ TooltipBlock tooltipBlockGuard;
                fwrite(&placeG[i][j],4,1,file);
         for(i=0;i<MaxX;i++)
         for(j=0;j<MaxY;j++)
-               fwrite(&placeN[i][j],4,1,file);
+               {int32_t v=placeN[i][j];fwrite(&v,4,1,file);}   // port: placeN is char, the file has ints
         fwrite(&ScreenX,4,1,file);
         fwrite(&ScreenY,4,1,file);
         fwrite(&drzewa,4,1,file);
@@ -3518,7 +3560,19 @@ TooltipBlock tooltipBlockGuard;
                 }
         }
         fwrite(&drzewa0,4,1,file);
-        myFclose(file);
+        int bad=ferror(file);
+        if(myFclose(file))bad=1;
+        if(!bad)
+        {
+            remove(slot);
+            bad=rename("save.tmp",slot);
+        }
+        else remove("save.tmp");
+        if(bad)
+        {
+            printLog("ERROR: saving %s failed\n",slot);
+            PortMsg(TR("Nie uda`o si$ zapisa+ gry !","Saving failed !"),60);
+        }
         mouse.GButtonUp();
         return 0;
 }
@@ -3550,6 +3604,26 @@ int LoadGame2(const char *fn) {
  
         file=myFopen(fn,"rb");
         if(file==NULL){return 1;}
+
+        // port: refuse a damaged file instead of starting a broken mission
+        {
+            const long unit=30*4,want=12+(long)sizeof(Plansza)+3*4+50+40*8+(long)MaxX*MaxY*3*4+3*4
+                +(long)offsetof(Mem,c)+4+2*(4*4+(MaxUnitsInCastle-1)*unit+20*(11*4+6*unit))+4;
+            int32_t lev=0;
+            fseek(file,0,SEEK_END);
+            long size=ftell(file);
+            fseek(file,12+(long)sizeof(Plansza)+4,SEEK_SET);
+            fread(&lev,4,1,file);
+            fseek(file,0,SEEK_SET);
+            if(size<want||lev<1||lev>52)
+            {
+                printLog("ERROR: %s is damaged (%ld bytes, expected %ld, level %d)\n",fn,size,want,(int)lev);
+                myFclose(file);
+                showMessage('!',TR("Zapis %s jest uszkodzony i nie da sie go wczytac.","The saved game %s is damaged and cannot be loaded."),fn);
+                mouse.GButtonUp();
+                return 1;
+            }
+        }
 
         for(int d1=0;d1<10;d1++)
         for(int d2=0;d2<10;d2++)
@@ -3584,7 +3658,7 @@ PortGroupsReset();PortUnitsReset();
                fread(&placeG[i][j],4,1,file);
         for(i=0;i<MaxX;i++)
         for(j=0;j<MaxY;j++)
-               fread(&placeN[i][j],4,1,file);
+               {int32_t v=0;fread(&v,4,1,file);placeN[i][j]=(char)v;}   // port: placeN is char, the file has ints
         fread(&ScreenX,4,1,file);
         fread(&ScreenY,4,1,file);
         fread(&drzewa,4,1,file);

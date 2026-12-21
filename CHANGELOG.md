@@ -1,5 +1,14 @@
 # Historia wersji (port Win64)
 
+## 0.12.1 (2026-12-21)
+Poprawki błędów, bez nowych funkcji.
+- Atak w marszu grupą: gdy cel był zajęty albo nieosiągalny, jednostki bez końca ponawiały marsz (zbędne szukanie trasy, brak powrotu na posterunek). Teraz zatrzymują się przy celu i tam mają nowy posterunek.
+- Nowa jednostka nie przejmuje już rozkazu ataku w marszu, posterunku ani miejsca w grupie po poległej. To samo dotyczy budynku w grupie. W ustawieniu grup „oryginalne” sloty w grupach zostają jak w 1996.
+- Komunikaty portu („Grupa 1: 5 jedn.”, „Atak w marszu: prawy klik na cel”) były widoczne tylko przy wyłączonej mowie. Teraz widać je zawsze.
+- Zapis gry: najpierw powstaje nowy plik, dopiero potem zastępuje stary, więc nieudany zapis nie niszczy poprzedniego. Uszkodzony zapis jest odrzucany z komunikatem. Format zapisu bez zmian.
+- Błędy pamięci przy krawędzi mapy, także z oryginału: ogień kapłana (zapis poza mapą), rozglądanie się komputera, szukanie trasy, krowy, kliknięcie w brzeg minimapy, stawianie budynku przy brzegu, wczytywanie zapisu. Jednostki nie wchodzą już na skrajny rząd pól.
+- Przewracające się drzewo w skrajnej lewej kolumnie ekranu rysuje się poprawnie.
+
 ## 0.12.0 (2026-12-04)
 - Nowa strona **Opcje portu**: przycisk w ekranie *Opcje*, F10 w misji i w menu głównym (tam też napis „Opcje portu (F10)”). Zestawy **Autentyczne 1996** i **Nowoczesne** oraz osobne przełączniki: grupy (WC3 / oryginalne), dwuklik, atak w marszu, powrót na miejsce, szukanie strzelca, dymki, portrety, tryb obrazu, kursor w oknie.
 - Ustawienia zapisują się w `polanie.cfg` (także zmiany z F4 i F12). `-classic` / `-modern` ustawiają zestaw tylko na dane uruchomienie.
