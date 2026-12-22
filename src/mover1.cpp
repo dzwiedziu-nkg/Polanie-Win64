@@ -705,7 +705,7 @@ void Missile::Show(int xe,int ye)
 //  - a unit hit from out of its sight range looks further for the attacker
 //    (the computer's units always did this)
 // Kept outside Mover1 so the save format does not change. Switches: popt (Opcje portu).
-struct PortUnitState{int hx,hy,home,ret;int ax,ay,am;int best,tries;int wait;};   // best/tries: attack-move progress
+struct PortUnitState{int hx,hy,home,ret;int ax,ay,am;int best,tries;int wait,pushed;int gx,gy,mx,my,moved;};   // gx,gy: the real target when xe,ye was moved to mx,my   // best/tries: attack-move progress
 static std::unordered_map<const Mover1*,PortUnitState> portUnits;
 int portCmdAttackMove=0;
 void PortUnitsReset(void){portUnits.clear();portCmdAttackMove=0;}
@@ -715,6 +715,8 @@ static void PortOrderGiven(Mover1 *mm,int cmd,int x,int y)
     if(mm->IFF!=1)return;
     PortUnitState &st=PortState(mm);
     st.wait=0;
+    st.pushed=0;
+    st.moved=0;
     st.home=0;
     st.ret=0;
     st.am=0;
@@ -790,29 +792,47 @@ static int PortSearch(const Mover1 *me,int gx,int gy,int soft,int *near)
     }
     return -1;
 }
+static int PortTileDist(int c,int x,int y)
+{
+    int dx=abs(c/MaxY-x),dy=abs(c%MaxY-y);
+    return dx>dy?dx:dy;
+}
+static void PortMoveTarget(Mover1 *mm,PortUnitState &st,int c)
+{
+    st.gx=mm->xe;st.gy=mm->ye;st.moved=1;
+    mm->xe=st.mx=c/MaxY;mm->ye=st.my=c%MaxY;
+}
 // replaces Mover1::Labeling: fills path[] (last step first), may move xe,ye closer
 static void PortFindPath(Mover1 *mm)
 {
     PortUnitState &st=PortState(mm);
     int near,near2,end;
     mm->delay=mm->maxdelay;
+    // always measure from the tile that was ordered, not from the last substitute
+    if(st.moved&&mm->command==1&&mm->xe==st.mx&&mm->ye==st.my){mm->xe=st.gx;mm->ye=st.gy;}
+    st.moved=0;
     end=PortSearch(mm,mm->xe,mm->ye,0,&near);
     const Mover1 *u=Pointer(place[mm->xe][mm->ye]);
     int taken=mm->command==1&&u&&u!=mm&&u->command!=1;   // somebody stands on the target
     if(end<0||taken)
     {
-        int nx=near/MaxY,ny=near%MaxY;
-        int dx=abs(nx-mm->xe),dy=abs(ny-mm->ye),d=dx>dy?dx:dy;
-        int queue=0;
-        if(!taken&&d>3&&st.wait<12)                  // units in the way? then queue up
+        int d=PortTileDist(near,mm->xe,mm->ye),go=0;
+        // units in the way? then queue up, and those just standing there let us through
+        if(st.wait<12&&d>(mm->command==1?1:3))
         {
-            queue=PortSearch(mm,mm->xe,mm->ye,1,&near2)>=0;
-            if(queue)end=PCELL(mm->xe,mm->ye);
+            end=PortSearch(mm,mm->xe,mm->ye,1,&near2);
+            if(end>=0&&!taken)go=1;
+            else if(PortTileDist(near2,mm->xe,mm->ye)<d)
+            {
+                go=1;
+                end=near2;
+                PortMoveTarget(mm,st,near2);
+            }
             else PortSearch(mm,mm->xe,mm->ye,0,&near);
         }
-        if(!queue)                                     // as close as it gets
+        if(!go)                                        // as close as it gets
         {
-            mm->xe=nx;mm->ye=ny;
+            PortMoveTarget(mm,st,near);
             end=near;
             st.wait=0;
         }
@@ -833,18 +853,35 @@ static void PortFindPath(Mover1 *mm)
     mm->ispath=n;
 }
 static int PortSmartPath(const Mover1 *mm){return popt.pathfind&&mm->IFF==1&&mm->type;}
-// Two of ours head-on in a one-tile gap: they change places.
+// Two of ours head-on in a one-tile gap: they change places. Also with one that just
+// stands in the only way through (path search goes around it if it can); it goes back
+// to its post later. Units told to hold (S) or fighting stay where they are.
 static int PortSwap(Mover1 *mm,int dx,int dy)
 {
     Mover1 *u=Pointer(place[mm->x-dx][mm->y-dy]);
-    if(!u||u==mm||u->exist!=1||!PortSmartPath(u)||u->command!=1||u->ispath<1)return 0;
-    if(u->path[u->ispath-1][0]!=-dx||u->path[u->ispath-1][1]!=-dy)return 0;
+    if(!u||u==mm||u->exist!=1||!PortSmartPath(u))return 0;
+    int idle=u->command==0&&u->commandN==0;
+    if(idle)
+    {
+        if(PortState(mm).wait<1)return 0;
+    }
+    else
+    {
+        if(u->command!=1||u->ispath<1)return 0;
+        if(u->path[u->ispath-1][0]!=-dx||u->path[u->ispath-1][1]!=-dy)return 0;
+    }
     mm->Hide();u->Hide();
     mm->x-=dx;mm->y-=dy;
     u->x+=dx;u->y+=dy;
     mm->Show();u->Show();
     u->dx=-dx;u->dy=-dy;
-    mm->ispath--;u->ispath--;
+    mm->ispath--;
+    if(idle)                         // remember where it stood
+    {
+        PortState(u).pushed=40;
+        u->ispath=0;
+    }
+    else u->ispath--;
     mm->delay=mm->maxdelay;u->delay=u->maxdelay;
     mm->inmove=u->inmove=1;
     PortState(mm).wait=PortState(u).wait=0;
@@ -1693,17 +1730,19 @@ void Mover1::Run1()    // rycerze
                 if((popt.attackmove||popt.returnpost)&&IFF==1)   // port: resume attack-move / go back to post
                 {
                     PortUnitState &st=PortState(this);
-                    if(st.ret){st.ret=0;st.hx=x;st.hy=y;}   // the way home was blocked: stay here
+                    if(st.pushed)st.pushed--;                // let somebody through: the post stays, try again
+                    else if(st.ret){st.hx=x;st.hy=y;}   // the way home was blocked: stay here
+                    st.ret=0;
                     if(st.am&&popt.attackmove)
                     {
                         if(PortAttackMoveGoOn(this,st)){SetEnd(st.ax,st.ay);commandN=1;break;}
                         st.am=0;st.home=1;st.hx=x;st.hy=y;   // done: this is the new post
                     }
                     if(!st.home){st.home=1;st.hx=x;st.hy=y;}
-                    else if(popt.returnpost&&(abs(x-st.hx)>1||abs(y-st.hy)>1))
+                    else if(popt.returnpost&&(abs(x-st.hx)>1||abs(y-st.hy)>1||(st.pushed&&(x!=st.hx||y!=st.hy))))
                     {
                         if(!place[st.hx][st.hy]){SetEnd(st.hx,st.hy);commandN=1;st.ret=1;}
-                        else {st.hx=x;st.hy=y;}   // someone stands there: stay here
+                        else if(!st.pushed){st.hx=x;st.hy=y;}   // someone stands there: stay here
                     }
                 }
                 break;
@@ -1712,10 +1751,12 @@ void Mover1::Run1()    // rycerze
                 {
                     commandN=0;
                     inmove=0;
+                    if(IFF==1)PortState(this).moved=0;
                     if((popt.attackmove||popt.returnpost)&&IFF==1)   // port: arrived - this is the new post
                     {
                         PortUnitState &st=PortState(this);
-                        st.home=1;st.hx=x;st.hy=y;st.ret=0;
+                        if(!st.pushed||(x==st.hx&&y==st.hy)){st.hx=x;st.hy=y;st.pushed=0;}
+                        st.home=1;st.ret=0;
                         if(st.am&&x==st.ax&&y==st.ay)st.am=0;
                     }
                     return;
