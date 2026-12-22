@@ -4,7 +4,10 @@
 // Mover1
 // Missile
 //////////////////////////////////////////////////////////////////////////
-#include <unordered_map>   // port (before dos.h: inp/outp macros)
+#include <unordered_map>
+#include <queue>
+#include <vector>
+#include <functional>   // port (before dos.h: inp/outp macros)
 #include "portopts.h"
 #include <dos.h>
 #include <string.h>
@@ -702,15 +705,16 @@ void Missile::Show(int xe,int ye)
 //  - a unit hit from out of its sight range looks further for the attacker
 //    (the computer's units always did this)
 // Kept outside Mover1 so the save format does not change. Switches: popt (Opcje portu).
-struct PortUnitState{int hx,hy,home,ret;int ax,ay,am;int best,tries;};   // best/tries: attack-move progress
+struct PortUnitState{int hx,hy,home,ret;int ax,ay,am;int best,tries;int wait;};   // best/tries: attack-move progress
 static std::unordered_map<const Mover1*,PortUnitState> portUnits;
 int portCmdAttackMove=0;
 void PortUnitsReset(void){portUnits.clear();portCmdAttackMove=0;}
 static PortUnitState &PortState(const Mover1 *m){return portUnits[m];}
 static void PortOrderGiven(Mover1 *mm,int cmd,int x,int y)
 {
-    if((!popt.attackmove&&!popt.returnpost)||mm->IFF!=1)return;
+    if(mm->IFF!=1)return;
     PortUnitState &st=PortState(mm);
+    st.wait=0;
     st.home=0;
     st.ret=0;
     st.am=0;
@@ -734,6 +738,117 @@ static int PortAttackMoveGoOn(Mover1 *mm,PortUnitState &st)
     if(d<=3&&place[st.ax][st.ay])return 0;
     if(d<st.best){st.best=d;st.tries=0;return 1;}
     return ++st.tries<=3;
+}
+// Smart paths (our units only, not cows). The original search takes every other unit
+// for a wall: somebody on a bridge makes the far bank "unreachable", and then the
+// target itself is moved to the near bank for good. Here terrain is a wall, units on
+// the move are only an extra cost, and standing ones are walked around if possible.
+#define PCELL(i,j) ((i)*MaxY+(j))
+static int portDist[MaxX*MaxY],portFrom[MaxX*MaxY];
+// cost of entering a tile, 0 = impossible; soft: standing units can be waited for too
+static int PortTileCost(const Mover1 *me,int i,int j,int soft)
+{
+    if(i<1||j<1||i>MaxX-2||j>MaxY-2)return 0;
+    if(placeN[i][j]>10&&placeN[i][j]<100)return 0;    // fire, as in the original
+    if(!place[i][j])return 10;
+    const Mover1 *u=Pointer(place[i][j]);
+    if(!u||u==me||u->exist!=1)return 0;
+    if(u->IFF==me->IFF&&u->type&&u->command==1)return 30;
+    return soft?60:0;
+}
+// Dijkstra from the unit; returns the goal tile if reached, else -1 and *near is the
+// reached tile closest to the goal
+static int PortSearch(const Mover1 *me,int gx,int gy,int soft,int *near)
+{
+    typedef std::pair<int,int> P;
+    std::priority_queue<P,std::vector<P>,std::greater<P> > q;
+    int c,start=PCELL(me->x,me->y),goal=PCELL(gx,gy),bestD=1<<30;
+    for(c=0;c<MaxX*MaxY;c++)portDist[c]=1<<30;
+    portDist[start]=0;portFrom[start]=-1;
+    *near=start;
+    q.push(P(0,start));
+    while(!q.empty())
+    {
+        P t=q.top();q.pop();
+        c=t.second;
+        if(t.first>portDist[c])continue;
+        if(c==goal)return c;
+        int i=c/MaxY,j=c%MaxY,d=(i-gx)*(i-gx)+(j-gy)*(j-gy);
+        if(d<bestD&&(c==start||!place[i][j])){bestD=d;*near=c;}
+        for(int a=-1;a<2;a++)
+        for(int b=-1;b<2;b++)
+        {
+            if(!a&&!b)continue;
+            int ii=i+a,jj=j+b;
+            if(ii<1||jj<1||ii>MaxX-2||jj>MaxY-2)continue;
+            int n=PCELL(ii,jj),k=PortTileCost(me,ii,jj,soft);
+            if(!k&&n==goal)k=10;                       // a building, a tree, an enemy...
+            if(!k)continue;
+            if(a&&b)k+=4;
+            if(t.first+k<portDist[n]){portDist[n]=t.first+k;portFrom[n]=c;q.push(P(portDist[n],n));}
+        }
+    }
+    return -1;
+}
+// replaces Mover1::Labeling: fills path[] (last step first), may move xe,ye closer
+static void PortFindPath(Mover1 *mm)
+{
+    PortUnitState &st=PortState(mm);
+    int near,near2,end;
+    mm->delay=mm->maxdelay;
+    end=PortSearch(mm,mm->xe,mm->ye,0,&near);
+    const Mover1 *u=Pointer(place[mm->xe][mm->ye]);
+    int taken=mm->command==1&&u&&u!=mm&&u->command!=1;   // somebody stands on the target
+    if(end<0||taken)
+    {
+        int nx=near/MaxY,ny=near%MaxY;
+        int dx=abs(nx-mm->xe),dy=abs(ny-mm->ye),d=dx>dy?dx:dy;
+        int queue=0;
+        if(!taken&&d>3&&st.wait<12)                  // units in the way? then queue up
+        {
+            queue=PortSearch(mm,mm->xe,mm->ye,1,&near2)>=0;
+            if(queue)end=PCELL(mm->xe,mm->ye);
+            else PortSearch(mm,mm->xe,mm->ye,0,&near);
+        }
+        if(!queue)                                     // as close as it gets
+        {
+            mm->xe=nx;mm->ye=ny;
+            end=near;
+            st.wait=0;
+        }
+    }
+    int start=PCELL(mm->x,mm->y),n=0,c;
+    if(end==start){mm->ispath=0;return;}
+    for(c=end;portFrom[c]!=start;c=portFrom[c])n++;     // steps after the first one
+    int skip=n+1>6?n+1-6:0;
+    for(c=end;skip>0;skip--)c=portFrom[c];
+    n=0;
+    for(;c!=start;c=portFrom[c])
+    {
+        int f=portFrom[c];
+        mm->path[n][0]=f/MaxY-c/MaxY;
+        mm->path[n][1]=f%MaxY-c%MaxY;
+        n++;
+    }
+    mm->ispath=n;
+}
+static int PortSmartPath(const Mover1 *mm){return popt.pathfind&&mm->IFF==1&&mm->type;}
+// Two of ours head-on in a one-tile gap: they change places.
+static int PortSwap(Mover1 *mm,int dx,int dy)
+{
+    Mover1 *u=Pointer(place[mm->x-dx][mm->y-dy]);
+    if(!u||u==mm||u->exist!=1||!PortSmartPath(u)||u->command!=1||u->ispath<1)return 0;
+    if(u->path[u->ispath-1][0]!=-dx||u->path[u->ispath-1][1]!=-dy)return 0;
+    mm->Hide();u->Hide();
+    mm->x-=dx;mm->y-=dy;
+    u->x+=dx;u->y+=dy;
+    mm->Show();u->Show();
+    u->dx=-dx;u->dy=-dy;
+    mm->ispath--;u->ispath--;
+    mm->delay=mm->maxdelay;u->delay=u->maxdelay;
+    mm->inmove=u->inmove=1;
+    PortState(mm).wait=PortState(u).wait=0;
+    return 1;
 }
 void PortGroupForget(const Mover1 *mm);   // battle.cpp
 // the slot gets a new unit: it must not inherit orders or groups of the dead one
@@ -994,9 +1109,17 @@ if(type==11&&magic>10&&Distance()>6)
     commandN=10;
     return;
 }
+if(!ispath&&PortSmartPath(this))
+{
+    PortFindPath(this);
+    if(x==xe&&y==ye){commandN=0;return;}      // port: nothing closer, we have arrived
+}
+else
+{
 place[x][y]=0;
 if(!ispath)Labeling();
 place[x][y]=nr;
+}
 if(!ispath)
 {
     if(!type)
@@ -1067,6 +1190,7 @@ dy=path[ispath-1][1];
 
 if(place[x-dx][y-dy]!=0)
 {
+     if(PortSmartPath(this)&&PortSwap(this,dx,dy))return;
      if((type)&&(x-xe<2)&&(x-xe>-2)&&(y-ye<2)&&(y-ye>-2))
      {
         commandN=0;
@@ -1089,6 +1213,7 @@ if(place[x-dx][y-dy]!=0)
      }
      if(udder>3)
      {
+         if(PortSmartPath(this))PortState(this).wait++;
          udder=0;
          ispath=0;
          return;
@@ -1098,6 +1223,7 @@ if(place[x-dx][y-dy]!=0)
      return;
 }
 ispath--;
+if(PortSmartPath(this))PortState(this).wait=0;
 Hide();
 x-=dx;
 y-=dy;

@@ -437,11 +437,15 @@ static int asciiFor(const SDL_Keysym &ks) {
 // F12 turns this off; it is always released when the window loses focus.
 extern int tooltipActive;
 static bool scriptMouseActive(void);
+void PortMouseReleased(void);   // battle.cpp
 #define grabAllowed (popt.grab)
+// Esc in a mission lets the cursor out until the next click in the window
+static bool escReleased = false;
+static bool swallowClick = false;   // that click only takes the cursor back
 static void updateGrab(void) {
   static int last = -1;
   Uint32 f = SDL_GetWindowFlags(window);
-  int want = grabAllowed && hasFocus && !scriptMouseActive() &&
+  int want = grabAllowed && !escReleased && hasFocus && !scriptMouseActive() &&
              ((f & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_MAXIMIZED)) || tooltipActive);
   if ( want != last ) {
     SDL_SetWindowGrab(window, want ? SDL_TRUE : SDL_FALSE);
@@ -459,6 +463,12 @@ void osApplyDisplay(void) {
 static bool handleHotkey(const SDL_Keysym &ks) {
   if ( (ks.sym == SDLK_RETURN && (ks.mod & KMOD_ALT)) || ks.sym == SDLK_F11 ) { toggleFullscreen(); return true; }
   switch ( ks.sym ) {
+    case SDLK_ESCAPE:
+      if ( !tooltipActive || !SDL_GetWindowGrab(window) ) return false;
+      escReleased = true;
+      PortMouseReleased();
+      printLog("mouse released (Esc)\n");
+      return true;
     case SDLK_F4:
       scaleMode = (scaleMode + 1) % 5;
       layoutChanged = true;
@@ -498,6 +508,7 @@ static void updateMouse(void) {
 
   mouseB = 0;
   if ( hasFocus ) {
+    if ( swallowClick ) { if ( b ) b = 0; else swallowClick = false; }
     if ( b & SDL_BUTTON_LMASK ) mouseB |= 1;
     if ( b & SDL_BUTTON_RMASK ) mouseB |= 2;
     if ( b & SDL_BUTTON_MMASK ) mouseB |= 4;
@@ -508,6 +519,8 @@ static void updateMouse(void) {
   // window coordinates, clamped to the window: pushing against the
   // edge keeps the cursor at the edge, so map scrolling works in a window too
   int px = gx - wx, py = gy - wy;
+  bool away = escReleased && (px < 0 || py < 0 || px >= ww || py >= wh);
+  if ( away ) mouseB = 0;
   if ( px < 0 ) px = 0;
   if ( py < 0 ) py = 0;
   if ( px > ww - 1 ) px = ww - 1;
@@ -525,6 +538,13 @@ static void updateMouse(void) {
   if ( x > lineLength - 1 ) x = lineLength - 1;
   if ( y < 0 ) y = 0;
   if ( y > 199 ) y = 199;
+
+  if ( away ) {   // let out on purpose: do not scroll the map
+    if ( x < 10 ) x = 10;
+    if ( x > lineLength - 11 ) x = lineLength - 11;
+    if ( y < 10 ) y = 10;
+    if ( y > 189 ) y = 189;
+  }
 
   mouseX = x * 2;
   mouseY = y;
@@ -646,12 +666,13 @@ static void pumpEvents(void) {
 
       case SDL_WINDOWEVENT:
         if ( ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED ) hasFocus = true;
-        if ( ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST ) hasFocus = false;
+        if ( ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST ) { hasFocus = false; escReleased = false; }
         if ( ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ) layoutChanged = true;
         if ( ev.window.event == SDL_WINDOWEVENT_EXPOSED || ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ) updateScreen(true);
         break;
 
       case SDL_MOUSEBUTTONDOWN:
+        if ( escReleased ) { escReleased = false; swallowClick = true; break; }
         if ( ev.button.button == SDL_BUTTON_LEFT ) myMouseLeftButtonPressCount++;
         if ( ev.button.button == SDL_BUTTON_RIGHT ) myMouseRightButtonPressCount++;
         break;

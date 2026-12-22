@@ -15,6 +15,7 @@ Pliki gry nie są częścią repozytorium.
 | Klawisz | Działanie |
 |---|---|
 | Alt+Enter / F11 | pełny ekran / okno |
+| Esc (w misji) | uwalnia mysz z okna; kliknięcie w okno zabiera ją z powrotem |
 | F12 | kursor zamknięty w oknie: wł./wył. |
 | F2 / F3 | mniejsze / większe okno |
 | F7 / F8 | niższy / wyższy limit odświeżania ekranu |
@@ -29,7 +30,7 @@ Pliki gry nie są częścią repozytorium.
 
 ## Opcje portu
 Ekran *Opcje* → *Opcje portu* (albo F10). Dwa zestawy:
-- **Autentyczne 1996** – jak w oryginale: grupy Shift+cyfra (do 10 jednostek), bez dwukliku, ataku w marszu, powrotu na posterunek i szukania strzelca, bez dymków i portretów, obraz 4:3.
+- **Autentyczne 1996** – jak w oryginale: grupy Shift+cyfra (do 10 jednostek), bez dwukliku, ataku w marszu, powrotu na posterunek, szukania strzelca i lepszych tras, bez dymków i portretów, obraz 4:3.
 - **Nowoczesne** – wszystkie dodatki portu.
 
 Każdą pozycję można też przełączyć osobno (wtedy zestaw „własne”). Zapis w `polanie.cfg` obok folderów z danymi.

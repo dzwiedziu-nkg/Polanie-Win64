@@ -598,6 +598,8 @@ for(i=64;i<91;i++)
 //------------------------------------------------------
 static bool umlaut = false;
 
+// port: the font has 91 characters (from the space on), anything else is drawn as a space
+static int GLYPH(int c){c=(c&255)-32;return c<0||c>90?0:c;}
 char Transform13h(unsigned char znak)
 {
 umlaut = false;
@@ -656,18 +658,18 @@ while(*text!=NULL)
      {znak=Transform13h(*text);
      if(znak<32||znak>32+91)return;
      if ( umlaut ) {
-       letter=(char*)myIndex['"'-32];
+       letter=(char*)myIndex[GLYPH('"')];
        PutImageChange13h(x-1,y,letter,1,255,colour2);
        PutImageChange13h(x,y+1,letter,1,255,colour2);
        PutImageChange13h(x,y,letter,1,255,colour1);
      }
-     letter=(char*)myIndex[znak-32];
+     letter=(char*)myIndex[GLYPH(znak)];
      if(letter!=NULL) {
        PutImageChange13h(x-1,y,letter,1,255,colour2);
        PutImageChange13h(x,y+1,letter,1,255,colour2);
        PutImageChange13h(x,y,letter,1,255,colour1);
      }
-     x=x+length[znak-32]-1;
+     x=x+length[GLYPH(znak)]-1;
      if(x>lineLength)return;
      if(!textFast)
      {
@@ -697,14 +699,14 @@ int i,ile=0;
 
 wsk=strlen(text);
 while(*text!=NULL)
-{ile=ile+length[*text-32]-1;
+{ile=ile+length[GLYPH(*text)]-1;
 if(ile>(xp-xl-12))*text=NULL;
 text++; }
 for(i=0;i<wsk;i++) text--;
 
 wsk=strlen(text);
 while(*text!=NULL)
-{dl=dl+length[*text-32]-1;
+{dl=dl+length[GLYPH(*text)]-1;
 text++;}
 if(xp-xl<dl)return;
 if(yd-yg<13)return;
@@ -727,12 +729,12 @@ char znak;
 while(*text!=NULL)
      {znak=Transform13h(*text);
      if ( umlaut ) {
-       letter=myIndex['"'-32];
+       letter=myIndex[GLYPH('"')];
        PutImageChange13h(x,y,letter,1,255,colour);
      }
-     letter=myIndex[znak-32];
+     letter=myIndex[GLYPH(znak)];
      PutImageChange13h(x,y,letter,1,255,colour);
-     x=x+length[znak-32]-1;
+     x=x+length[GLYPH(znak)]-1;
      text++;}
 }
 //--------------------------------------------------------
@@ -746,7 +748,7 @@ int Write13h(int x,int y, int maxx, int maxdl, char *txt, int tcolour,int bcolou
   char str[2]={0,0};
 wsk=strlen(txt);
 while(*txt!=NULL)
-{ile=ile+length[*txt-32]-1;
+{ile=ile+length[GLYPH(*txt)]-1;
 if(ile>maxx-12)*txt=NULL;
 txt++; }
 for(int i=0;i<wsk;i++) txt--;
@@ -760,11 +762,11 @@ cx=strlen(txt);
     for(a=0;a<strlen(txt);a++)
        {str[0]=txt[a];
        if(a==cx)
-         {Bar13h(xp,y+11,xp+length[txt[a]-32],y+12,tcolour);
+         {Bar13h(xp,y+11,xp+length[GLYPH(txt[a])],y+12,tcolour);
           OutText13h(xp,y,str,tcolour);}
        else
           {OutText13h(xp,y,str,tcolour);}
-       xp+=length[txt[a]-32]-1;}
+       xp+=length[GLYPH(txt[a])]-1;}
 
     if(cx==strlen(txt))
       {Bar13h(xp,y+11,xp+8,y+12,tcolour);}

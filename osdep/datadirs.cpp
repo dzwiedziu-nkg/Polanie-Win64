@@ -186,6 +186,7 @@ static void saveCfg(bool fdDeclined) {
   fprintf(f, "attackmove=%d\n", popt.attackmove);
   fprintf(f, "returnpost=%d\n", popt.returnpost);
   fprintf(f, "seekshooter=%d\n", popt.seekshooter);
+  fprintf(f, "pathfind=%d\n", popt.pathfind);
   fprintf(f, "tooltips=%d\n", popt.tooltips);
   fprintf(f, "portraits=%d\n", popt.portraits);
   fprintf(f, "display=%d\n", popt.display);
@@ -200,7 +201,7 @@ int portCliDisplay = -1;
 
 void portOptsSetPreset(int preset) {
   int m = preset != PRESET_CLASSIC;
-  popt.groups = popt.dblclick = popt.attackmove = popt.returnpost = popt.seekshooter = m;
+  popt.groups = popt.dblclick = popt.attackmove = popt.returnpost = popt.seekshooter = popt.pathfind = m;
   popt.tooltips = popt.portraits = m;
   popt.display = m ? 0 : 2;
   popt.preset = preset == PRESET_CLASSIC ? PRESET_CLASSIC : PRESET_MODERN;
@@ -213,7 +214,7 @@ void portOptsUpdatePreset(void) {
     PortOptions q = popt;
     popt = t;
     if ( q.groups == t.groups && q.dblclick == t.dblclick && q.attackmove == t.attackmove &&
-         q.returnpost == t.returnpost && q.seekshooter == t.seekshooter && q.tooltips == t.tooltips &&
+         q.returnpost == t.returnpost && q.seekshooter == t.seekshooter && q.pathfind == t.pathfind && q.tooltips == t.tooltips &&
          q.portraits == t.portraits && q.display == t.display ) {
       popt.preset = p;
       return;
@@ -237,6 +238,7 @@ void portOptsLoad(void) {
       else if ( !strcmp(key, "attackmove") ) popt.attackmove = v != 0;
       else if ( !strcmp(key, "returnpost") ) popt.returnpost = v != 0;
       else if ( !strcmp(key, "seekshooter") ) popt.seekshooter = v != 0;
+      else if ( !strcmp(key, "pathfind") ) popt.pathfind = v != 0;
       else if ( !strcmp(key, "tooltips") ) popt.tooltips = v != 0;
       else if ( !strcmp(key, "portraits") ) popt.portraits = v != 0;
       else if ( !strcmp(key, "display") && v >= 0 && v <= 4 ) popt.display = v;
@@ -248,8 +250,8 @@ void portOptsLoad(void) {
   if ( portCliDisplay >= 0 ) popt.display = portCliDisplay;
   portOptsUpdatePreset();
   printLog("port options: preset %d, groups %d, dblclick %d, attackmove %d, returnpost %d, seekshooter %d, "
-           "tooltips %d, portraits %d, display %d, grab %d\n", popt.preset, popt.groups, popt.dblclick,
-           popt.attackmove, popt.returnpost, popt.seekshooter, popt.tooltips, popt.portraits, popt.display, popt.grab);
+           "pathfind %d, tooltips %d, portraits %d, display %d, grab %d\n", popt.preset, popt.groups, popt.dblclick,
+           popt.attackmove, popt.returnpost, popt.seekshooter, popt.pathfind, popt.tooltips, popt.portraits, popt.display, popt.grab);
 }
 
 void portOptsSave(void) {

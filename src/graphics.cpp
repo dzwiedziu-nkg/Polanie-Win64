@@ -1219,7 +1219,8 @@ do
         while(line[k-1]!='%');
     k--;
     line[k]=0;
-    if(k&&line[k-1]!='~')OutTextDelay13h(45,10*l+5,line,kolort,kolorb,30);
+    if(!k)line[k++]=' ';   // port: an empty line, line[k-1] is read below
+    if(line[k-1]!='~')OutTextDelay13h(45,10*l+5,line,kolort,kolorb,30);
     l++;
         mouse.GetMsg13h();
     if((mouse.Key&&lastBiosKey==283))endd=1;  //esc

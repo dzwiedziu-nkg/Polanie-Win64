@@ -1,5 +1,11 @@
 # Historia wersji (port Win64)
 
+## 0.13.0 (2026-12-22)
+- **Lepsze trasy** naszych jednostek (Opcje portu, w zestawie „Nowoczesne” włączone). W oryginale każda inna jednostka jest dla szukającego drogi ścianą: gdy ktoś stał na moście, drugi brzeg uchodził za nieosiągalny i cel przesuwał się na stałe bliżej. Teraz jednostki czekają w kolejce do mostu lub przejścia, stojących omijają, a dwie idące na siebie w wąskim przejściu zamieniają się miejscami. Gdy celu naprawdę nie da się osiągnąć, idą do najbliższego dostępnego pola. Krowy i komputer chodzą jak w oryginale.
+- **Esc w misji uwalnia mysz** z okna; kliknięcie w okno zabiera ją z powrotem (to kliknięcie nie wydaje rozkazu). Gdy uwolniony kursor jest poza oknem, mapa się nie przewija.
+- Opcje portu: „Powrót” jest teraz w lewym górnym rogu, a kliknięcie w niego nie trafia już w mapę pod spodem.
+- Znak spoza czcionki gry nie powoduje już awarii przy rysowaniu tekstu.
+
 ## 0.12.1 (2026-12-21)
 Poprawki błędów, bez nowych funkcji.
 - Atak w marszu grupą: gdy cel był zajęty albo nieosiągalny, jednostki bez końca ponawiały marsz (zbędne szukanie trasy, brak powrotu na posterunek). Teraz zatrzymują się przy celu i tam mają nowy posterunek.

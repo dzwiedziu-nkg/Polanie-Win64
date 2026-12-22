@@ -154,6 +154,7 @@
     <li><b>Intro</b> (animacja ze Światowidem z wersji dyskietkowej) z muzyką. Intro i opowieści przed misjami można pominąć klawiszem lub kliknięciem.</li>
     <li><b>Stabilność.</b> Naprawione awarie (m.in. przy starcie kampanii i wczytywaniu dźwięków), sprawdzone narzędziem Valgrind. Zapisy gry mają ten sam format co w wersji DOS.</li>
     <li><b>Wygodniejsze sterowanie</b> w stylu Warcraft III: grupy (<kbd>Ctrl</kbd>/<kbd>Shift</kbd>+cyfra), dwuklik zaznacza jednostki danego typu, atak w marszu (<kbd>A</kbd>), jednostki wracają na posterunek po pościgu i szukają strzelca, gdy ktoś je ostrzeliwuje z daleka.</li>
+    <li><b>Lepsze trasy</b>: jednostki czekają w kolejce do mostu i mijają się w wąskich przejściach, zamiast zostawać na złym brzegu.</li>
     <li><b>Opcje portu: autentycznie albo wygodnie.</b> W ekranie <i>Opcje</i> (albo klawiszem <kbd>F10</kbd>, także w menu głównym) jest strona <i>Opcje portu</i>. Jednym kliknięciem wybierasz <b>Autentyczne 1996</b> (wszystko jak w oryginale: stare grupy, bez dodatków, obraz 4:3, bez dymków i portretów) albo <b>Nowoczesne</b>. Każdy dodatek można też włączyć lub wyłączyć osobno. Ustawienia zapisują się w <code>polanie.cfg</code>.</li>
     <li><b>Oszczędność energii.</b> Gra nie zajmuje już całego rdzenia procesora (około 17% zamiast 90%).</li>
   </ul>
@@ -183,7 +184,7 @@
     <li><b>Krok 2 z 2:</b> wskaż folder z wersją dyskietkową albo kliknij „Pomiń”.</li>
   </ol>
   <p>Wybór zostaje zapamiętany w pliku <code>polanie.cfg</code> obok programu. Żeby wskazać foldery jeszcze raz, uruchom <code>polanie.exe -setup</code>. Zapisy gry trafiają do folderu programu, a foldery z grą pozostają nietknięte. W razie problemów obok programu powstaje <code>polanie.log</code>, przydatny przy zgłaszaniu błędów.</p>
-  <p>Każda wersja ma też kopię z numerem, np. <code>polanie-0.12.1.exe</code>, żeby łatwo wrócić do poprzedniej. Zmiany opisuje <a href="https://github.com/kadece/Polanie-Win64/blob/main/CHANGELOG.md">historia wersji</a>.</p>
+  <p>Każda wersja ma też kopię z numerem, np. <code>polanie-0.13.0.exe</code>, żeby łatwo wrócić do poprzedniej. Zmiany opisuje <a href="https://github.com/kadece/Polanie-Win64/blob/main/CHANGELOG.md">historia wersji</a>.</p>
 </section>
 
 <section id="sterowanie">
@@ -191,6 +192,7 @@
   <table>
     <tr><th>Mysz</th><td>Jak w oryginale: lewy przycisk zaznacza, prawy wydaje rozkaz. Dosunięcie kursora do krawędzi przewija mapę (także w oknie).</td></tr>
     <tr><th><kbd>Alt</kbd>+<kbd>Enter</kbd>, <kbd>F11</kbd></th><td>pełny ekran / okno</td></tr>
+    <tr><th><kbd>Esc</kbd></th><td>w misji uwalnia mysz z okna; kliknięcie w okno zabiera ją z powrotem</td></tr>
     <tr><th><kbd>F12</kbd></th><td>kursor zamknięty w oknie (pełny ekran, okno zmaksymalizowane, misja): wł./wył.</td></tr>
     <tr><th><kbd>F4</kbd></th><td>obraz: szeroki widok (domyślnie) / misje rozciągnięte / zawsze 4:3 / zawsze rozciągnięte / tylko całkowite powiększenie</td></tr>
     <tr><th><kbd>F2</kbd>, <kbd>F3</kbd></th><td>mniejsze / większe okno</td></tr>

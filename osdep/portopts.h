@@ -13,6 +13,7 @@ struct PortOptions {
   int attackmove;   // A + right click
   int returnpost;   // idle units go back after a chase
   int seekshooter;  // units hit from afar look further for the shooter
+  int pathfind;     // our units: other units are not walls, queue at bridges and gaps
   int tooltips;     // hints over buttons
   int portraits;    // unit/building portrait in the corner of the map
   int display;      // 0 wide view, 1 stretched in missions, 2 always 4:3, 3 always stretched, 4 integer

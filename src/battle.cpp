@@ -446,6 +446,7 @@ static void PortMsg(const char *txt,int ticks)
     strcpy(Msg.msg,portMsg);
     Msg.licznik=ticks;
 }
+void PortMouseReleased(void){PortMsg(TR("Mysz wolna - kliknij, by wr%ci+","Mouse released - click to return"),40);}   // sdl2.cpp
 static int PortMsgShown(void){return portMsg[0]&&!strcmp(portMsg,Msg.msg);}
 
 static void PortGroupMsg(const char *pl,const char *en,int nr,int n)
@@ -2896,10 +2897,11 @@ void PortOptionsScreen(void)
 {
 TooltipBlock tooltipBlockGuard;
 static const int rowY[6]={0,33,66,100,133,166};
-enum{IT_GROUPS,IT_DBL,IT_AM,IT_RET,IT_SEEK,IT_TIPS,IT_PORTR,IT_DISP,IT_GRAB,IT_N};
+enum{IT_GROUPS,IT_DBL,IT_AM,IT_RET,IT_SEEK,IT_PATH,IT_TIPS,IT_PORTR,IT_DISP,IT_GRAB,IT_N};
 const char *labels[IT_N]={
     TR("Grupy","Groups"),TR("Dwuklik","Double click"),TR("Atak w marszu","Attack-move"),
     TR("Powr%t na miejsce","Back to post"),TR("Szukanie strzelca","Seek shooter"),
+    TR("Lepsze trasy","Smart paths"),
     TR("Dymki","Hints"),TR("Portrety","Portraits"),TR("Obraz","Picture"),TR("Kursor w oknie","Cursor in window")};
 const char *dispNames[5]={TR("szeroki","wide"),TR("rozc. w misji","stretch in game"),"4:3",
     TR("rozci#gni$ty","stretched"),TR("ca`kowity","integer")};
@@ -2929,9 +2931,7 @@ do
             for(int r=0;r<6;r++)
                 for(int x=0;x<320;x+=100)PutImage13h(x>220?220:x,rowY[r],strip,0);
         }
-        // title + presets
-        OutText13h(13,9,TR("Opcje portu","Port options"),c1);
-        OutText13h(14,9,TR("Opcje portu","Port options"),cText);
+        // presets (the way back is on the left, below)
         const char *pn[2]={TR("Autentyczne 1996","Authentic 1996"),TR("Nowoczesne","Modern")};
         int px1[2]={112,214},px2[2]={206,308};
         for(i=0;i<2;i++)
@@ -2941,11 +2941,6 @@ do
             Rectangle13h(px1[i],5,px2[i],26,popt.preset==i?cFrame:0);
             OutText13h(x-1,10,(char*)pn[i],c1);
             OutText13h(x,10,(char*)pn[i],popt.preset==i?cVal:cText);
-        }
-        if(popt.preset==PRESET_CUSTOM)
-        {
-            OutText13h(13,20,TR("(w`asne)","(custom)"),c1);
-            OutText13h(14,20,TR("(w`asne)","(custom)"),cText);
         }
         // items: two per plank, rows 1..5
         for(i=0;i<IT_N;i++)
@@ -2960,6 +2955,7 @@ do
                 case IT_AM:     v=popt.attackmove?TR("tak","on"):TR("nie","off");break;
                 case IT_RET:    v=popt.returnpost?TR("tak","on"):TR("nie","off");break;
                 case IT_SEEK:   v=popt.seekshooter?TR("tak","on"):TR("nie","off");break;
+                case IT_PATH:   v=popt.pathfind?TR("tak","on"):TR("nie","off");break;
                 case IT_TIPS:   v=popt.tooltips?TR("tak","on"):TR("nie","off");break;
                 case IT_PORTR:  v=popt.portraits?TR("tak","on"):TR("nie","off");break;
                 case IT_DISP:   v=dispNames[popt.display];break;
@@ -2976,9 +2972,9 @@ do
         {
             const char *b=TR("Powr%t","Back");
             int w=TextWidth13h(b);
-            Rectangle13h(214,rowY[5]+5,308,rowY[5]+26,cFrame);
-            OutText13h((214+308-w)/2-1,rowY[5]+10,(char*)b,c1);
-            OutText13h((214+308-w)/2,rowY[5]+10,(char*)b,cText);
+            Rectangle13h(10,5,96,26,cFrame);
+            OutText13h((10+96-w)/2-1,10,(char*)b,c1);
+            OutText13h((10+96-w)/2,10,(char*)b,cText);
         }
         if(first){RisePalette(0);first=0;}
         redraw=0;
@@ -3000,6 +2996,7 @@ do
             case IT_AM:     popt.attackmove=!popt.attackmove;break;
             case IT_RET:    popt.returnpost=!popt.returnpost;break;
             case IT_SEEK:   popt.seekshooter=!popt.seekshooter;break;
+            case IT_PATH:   popt.pathfind=!popt.pathfind;break;
             case IT_TIPS:   popt.tooltips=!popt.tooltips;break;
             case IT_PORTR:  popt.portraits=!popt.portraits;break;
             case IT_DISP:   popt.display=(popt.display+1)%5;changed=2;break;
@@ -3013,10 +3010,11 @@ do
         redraw=1;
         mouse.GButtonUp();
     }
-    if(mouse.MWindow(214,rowY[5]+5,308,rowY[5]+26))quit=1;
+    if(mouse.MWindow(10,5,96,26))quit=1;
     if(mouse.Key&&(lastBiosKey==283||lastBiosKey==7181||lastBiosKey==0x4400))quit=1;   // Esc, Enter, F10
 }while(!quit);
 mouse.GButtonUp();
+mouse.Ile(0);mouse.Ile(1);      // the click on "Powrot" must not reach the map below
 if(strip)free(strip);
 printLog("port options closed: preset %d\n",popt.preset);
 SetScreen(1);
